@@ -30,12 +30,19 @@ The **concepts behind it were not learned through this repo**. I covered them in
 | GitHub Actions | Built four intentionally vulnerable workflows in a private repo and fixed each: `pull_request_target` "pwn request", expression injection, `workflow_run` artifact poisoning, `GITHUB_TOKEN` exposure via persisted credentials. Then compared zizmor, actionlint, octoscan and poutine on the vulnerable vs fixed versions |
 | Secrets | Tested log-masking behaviour and its limits, scanned Git history with gitleaks and trufflehog, assessed secret exposure with nord-stream, practised rotation as the real remediation |
 | Self-hosted runners | Registered a runner, showed files persisting between jobs, then rebuilt it as ephemeral and confirmed the persistence was gone |
+| Actions supply chain | SHA pinning with Dependabot, and auditing third-party actions for unpinnable patterns (mutable images, unpinned installs, `curl \| sh`) |
+| OIDC and cloud identity | Workload identity federation and trust-policy conditions (`aud`, `sub`), comparing broken, branch-scoped and environment-scoped policies |
+| Runtime defence | Harden-Runner egress monitoring and blocking, and the GitHub Actions Goat defence lessons (egress filtering, file-tampering detection, forensics, secret rotation, action review) |
+| Pipeline-to-cloud pivots | The CI/CDon't chain: Docker-socket container escape, metadata-service credential exposure, and the controls for each hop |
+| Artifact integrity | SBOM generation and scanning, keyless signing with cosign and Rekor, SLSA build provenance, and verifying all three |
+| Scanners as gates | Secrets, SAST, dependency/image and IaC scanners wired as blocking gates, with a block-vs-warn policy and tuning |
+| GitOps and admission control | Argo CD with AppProject/RBAC boundaries, and Kyverno policies admitting only signed images |
+| Detection and response | Tracing pipeline activity in GitHub audit logs, writing detection rules, and incident-response steps for a CI compromise |
+| AI/ML pipeline security | Model-file risks (pickle vs safetensors, model scanning), prompt injection against CI agents, model signing and provenance |
 
-**Studied in depth (theory, with real incidents)**
+Alongside the labs I studied real incidents and mapped each to the control that would have stopped it, including SolarWinds, Codecov, CircleCI, xz-utils, Ultralytics, tj-actions/changed-files, Shai-Hulud and the 2026 trivy-action compromise.
 
-OIDC federation and cloud trust policies · GitHub Actions supply chain (SHA pinning, imposter commits, unpinnable actions, self-propagating worms) · runtime defence (Harden-Runner, GitHub Actions Goat lessons) · pipeline-to-cloud pivots (CI/CDon't) · artifact integrity (SBOM, keyless signing, SLSA provenance) · scanners as pipeline gates and how to tune them · GitOps with Argo CD and admission control with Kyverno · detection and incident response for CI compromise · AI/ML pipeline security (pickle vs safetensors, prompt injection in CI agents, model signing) · case studies including SolarWinds, Codecov, CircleCI, xz-utils, Ultralytics, tj-actions/changed-files, Shai-Hulud and the 2026 trivy-action compromise.
-
-This repository is where those pieces come together: the theory-studied controls (signing, provenance, scanner gates, GitOps and admission control) are implemented and exercised here.
+This repository brings those separately practised pieces together into one pipeline.
 
 ## Architecture
 
