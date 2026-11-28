@@ -13,6 +13,30 @@ What it demonstrates:
 
 See [SECURITY-CONTROLS.md](SECURITY-CONTROLS.md) for the control-by-control mapping to OWASP CI/CD risks, the real incidents each control answers, and the residual risks.
 
+## How this project was made
+
+This repository was **generated with the help of AI** (Claude) as the capstone of a self-directed, 45-day CI/CD security study plan. The files were written with AI assistance and validated locally before publishing; the design decisions and their rationale are documented in [SECURITY-CONTROLS.md](SECURITY-CONTROLS.md).
+
+The **concepts behind it were not learned through this repo**. I covered them individually beforehand, through theory and separate hands-on labs in my own private repositories and local environments (WSL, Docker, kind). Every lab followed the same loop: build the vulnerable setup, demonstrate the issue, fix it, and write up the attack, root cause, OWASP CI/CD risk and remediation.
+
+**Hands-on labs**
+
+| Area | What I did |
+|---|---|
+| Pipeline fundamentals | Built a CI pipeline from scratch (tests, Docker build, secrets, artifacts between jobs, manual triggers) and its Jenkins and GitLab CI equivalents |
+| Container build security | Recovered a secret from Docker image layers, compared `ARG` vs build secrets, ran as non-root, showed why Docker-group/socket access equals root |
+| Threat modelling | Threat-modelled my own pipeline: trust diagram, attack paths mapped to the OWASP Top 10 CI/CD Security Risks, defender checklist |
+| CI/CD Goat (all 11 challenges) | Direct, indirect and public poisoned pipeline execution; dependency-chain abuse; IaC scanner bypass; Jenkins IAM weaknesses; Codecov-style script tampering; flow-control bypass; package-registry abuse. Written up per challenge |
+| GitHub Actions | Built four intentionally vulnerable workflows in a private repo and fixed each: `pull_request_target` "pwn request", expression injection, `workflow_run` artifact poisoning, `GITHUB_TOKEN` exposure via persisted credentials. Then compared zizmor, actionlint, octoscan and poutine on the vulnerable vs fixed versions |
+| Secrets | Tested log-masking behaviour and its limits, scanned Git history with gitleaks and trufflehog, assessed secret exposure with nord-stream, practised rotation as the real remediation |
+| Self-hosted runners | Registered a runner, showed files persisting between jobs, then rebuilt it as ephemeral and confirmed the persistence was gone |
+
+**Studied in depth (theory, with real incidents)**
+
+OIDC federation and cloud trust policies · GitHub Actions supply chain (SHA pinning, imposter commits, unpinnable actions, self-propagating worms) · runtime defence (Harden-Runner, GitHub Actions Goat lessons) · pipeline-to-cloud pivots (CI/CDon't) · artifact integrity (SBOM, keyless signing, SLSA provenance) · scanners as pipeline gates and how to tune them · GitOps with Argo CD and admission control with Kyverno · detection and incident response for CI compromise · AI/ML pipeline security (pickle vs safetensors, prompt injection in CI agents, model signing) · case studies including SolarWinds, Codecov, CircleCI, xz-utils, Ultralytics, tj-actions/changed-files, Shai-Hulud and the 2026 trivy-action compromise.
+
+This repository is where those pieces come together: the theory-studied controls (signing, provenance, scanner gates, GitOps and admission control) are implemented and exercised here.
+
 ## Architecture
 
 ```mermaid
