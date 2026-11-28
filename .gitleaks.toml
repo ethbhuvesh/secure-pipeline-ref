@@ -1,0 +1,7 @@
+# gitleaks configuration (auto-loaded from the repo root).
+# Uses the full built-in ruleset. Allowlist entries may be added only with a written
+# reason, and every change to this file needs CODEOWNERS review.
+title = "secure-pipeline-ref gitleaks config"
+
+[extend]
+useDefault = true

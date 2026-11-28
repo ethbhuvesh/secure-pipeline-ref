@@ -1,0 +1,30 @@
+# Applied ONCE by an Argo CD admin. The fence every Application in this project must stay
+# inside. Git write access == deploy power, so this decides how far that power reaches.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: secure-app
+  namespace: argocd
+spec:
+  description: secure-pipeline-ref only. One repo, one namespace, no cluster-scoped resources.
+  sourceRepos:
+    - https://github.com/ethbhuvesh/secure-pipeline-ref.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: secure-app
+  # Empty = no cluster-scoped kinds (no ClusterRole/ClusterRoleBinding, no Namespace,
+  # no CRDs). Blocks the "app repo grants itself cluster-admin" escalation.
+  clusterResourceWhitelist: []
+  # Only the namespaced kinds the app actually ships.
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+  # Surface anything in the namespace that Git doesn't know about (drift / tampering).
+  orphanedResources:
+    warn: true

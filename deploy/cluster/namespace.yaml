@@ -1,0 +1,15 @@
+# Applied ONCE by a cluster admin (kubectl apply -f deploy/cluster/), not by Argo CD.
+# Namespaces are cluster-scoped, and the app's AppProject is deliberately not allowed to
+# create cluster-scoped resources (separation of duties: platform admin vs app team).
+#
+# Pod Security Admission "restricted" is a second, built-in guard: even if a manifest
+# slipped through review, the API server rejects privileged / root / host-access pods.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: secure-app
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

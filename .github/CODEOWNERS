@@ -1,0 +1,15 @@
+# Security-sensitive paths. With "Require review from Code Owners" enabled in branch
+# protection, any change to these needs the owner's approval.
+#
+# Note: the scanner config files are listed on purpose. A PR that quietly adds an
+# allowlist entry or a soft-fail setting is a known way to switch off a gate.
+
+/.github/              @ethbhuvesh
+/deploy/               @ethbhuvesh
+/scripts/              @ethbhuvesh
+/Dockerfile            @ethbhuvesh
+/.dockerignore         @ethbhuvesh
+/requirements*.txt     @ethbhuvesh
+/requirements*.in      @ethbhuvesh
+/.gitleaks.toml        @ethbhuvesh
+/.trivyignore          @ethbhuvesh

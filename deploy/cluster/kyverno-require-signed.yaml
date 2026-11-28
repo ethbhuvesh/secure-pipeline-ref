@@ -1,0 +1,64 @@
+# Applied ONCE by a cluster admin. Requires Kyverno (tested against the 1.18 docs; uses the
+# per-rule `failureAction` field that replaced the deprecated spec.validationFailureAction).
+#
+# The last gate before anything runs: admission control at the API server. It applies to
+# every requester (Argo CD, kubectl, a stolen credential), so even a commit that passed
+# every Git check cannot run an image this repository's release workflow did not sign.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: secure-app-require-signed-images
+  annotations:
+    policies.kyverno.io/title: Only images signed by the release workflow
+    policies.kyverno.io/description: >-
+      Pods in the secure-app namespace must use this repository's image, pinned by
+      digest, and keyless-signed by release.yml on main (verified against Fulcio + Rekor).
+spec:
+  background: false
+  webhookTimeoutSeconds: 30
+  rules:
+    # Rule 1 — signature. verifyImages only checks images that MATCH imageReferences...
+    - name: verify-release-signature
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["secure-app"]
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/ethbhuvesh/secure-pipeline-ref*"
+          failureAction: Enforce
+          mutateDigest: true # rewrite any tag to the verified digest
+          verifyDigest: true # require images to be addressed by digest
+          required: true # every matching image must verify
+          attestors:
+            - entries:
+                - keyless:
+                    # Exact workflow identity that signs. "Signed by anyone" is worthless:
+                    # anyone with a GitHub account can get a Fulcio certificate.
+                    subject: "https://github.com/ethbhuvesh/secure-pipeline-ref/.github/workflows/release.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+
+    # Rule 2 — ...so an image from ANY other registry would skip Rule 1 entirely and run.
+    # This allowlist closes that gap (the most common image-verification mistake).
+    - name: only-release-images-by-digest
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["secure-app"]
+      validate:
+        failureAction: Enforce
+        message: >-
+          Only ghcr.io/ethbhuvesh/secure-pipeline-ref images pinned by digest may run in
+          secure-app (containers, initContainers and ephemeralContainers).
+        pattern:
+          spec:
+            =(ephemeralContainers):
+              - image: "ghcr.io/ethbhuvesh/secure-pipeline-ref@sha256:*"
+            =(initContainers):
+              - image: "ghcr.io/ethbhuvesh/secure-pipeline-ref@sha256:*"
+            containers:
+              - image: "ghcr.io/ethbhuvesh/secure-pipeline-ref@sha256:*"

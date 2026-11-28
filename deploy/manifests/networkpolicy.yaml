@@ -1,0 +1,28 @@
+# Default-deny for the namespace, then allow only what the app needs.
+# The app makes no outbound calls, so ALL egress is denied. If the running container
+# were ever compromised, it could not phone home (the runtime twin of Harden-Runner).
+# Note: enforcement requires a CNI that implements NetworkPolicy (kind's default
+# kindnet supports it on recent kind versions).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: secure-app
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-http-ingress
+  namespace: secure-app
+spec:
+  podSelector:
+    matchLabels:
+      app: secure-app
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8080

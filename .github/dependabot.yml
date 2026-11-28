@@ -1,0 +1,30 @@
+# Keeps every pin fresh without ever un-pinning anything.
+#
+# cooldown: Dependabot waits N days after a release before proposing it. Most malicious
+# releases (Shai-Hulud, the March 2026 trivy-action retagging, tj-actions) were detected
+# and pulled within hours to days, so a short delay filters out much of that risk.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip # updates the hash-locked requirements files
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: docker # bumps the base-image digest in the Dockerfile
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

@@ -1,0 +1,8 @@
+# Test-only dependencies (never installed into the production image).
+# Constrained to the exact runtime versions so tests run against what ships.
+# Regenerate with:
+#   pip-compile --generate-hashes --allow-unsafe requirements-dev.in
+-c requirements.txt
+flask
+gunicorn
+pytest

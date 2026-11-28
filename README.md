@@ -1,0 +1,124 @@
+# secure-pipeline-ref
+
+A reference CI/CD pipeline for a small containerised Flask service, built so that **every stage has a security control and every control maps to a named risk** (OWASP Top 10 CI/CD Security Risks). The app is deliberately trivial. The pipeline is the point.
+
+What it demonstrates:
+
+- **Untrusted code never shares a job with secrets or write access.** PR checks run with a read-only token and no secrets. Only reviewed code on `main` can build a release.
+- **No long-lived credentials anywhere.** Registry auth uses the job's short-lived token. Signing is keyless (OIDC → Fulcio → Rekor). There are no cloud keys or signing keys to steal.
+- **Everything is pinned.** Actions by commit SHA, the base image and scanner images by digest, Python dependencies by hash. Dependabot bumps them with a 7-day cooldown.
+- **Six automated gates:** tests, secrets (gitleaks), SAST (Semgrep), IaC/config (Checkov), workflow audit (zizmor), image CVEs (Trivy).
+- **Verifiable artifacts:** signed image, SLSA build provenance, SBOM attestation.
+- **The cluster enforces it.** Argo CD (pull-based GitOps, fenced by an AppProject) plus a Kyverno policy that only admits images signed by this repo's release workflow.
+
+See [SECURITY-CONTROLS.md](SECURITY-CONTROLS.md) for the control-by-control mapping to OWASP CI/CD risks, the real incidents each control answers, and the residual risks.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Z1["Zone 1 · untrusted (pull_request)"]
+    PR[Pull request] --> C1[tests] & C2[gitleaks] & C3[Semgrep] & C4[Checkov] & C5[zizmor] & C6[Trivy]
+  end
+  subgraph Z2["Zone 2 · trusted (main + approval)"]
+    M[merge to main] --> A{production\nenvironment\napproval}
+    A --> B[build + push\nby digest] --> S[SBOM] --> T[Trivy gate] --> G[cosign keyless sign] --> P[provenance +\nSBOM attestations]
+  end
+  subgraph Z3["Zone 3 · deploy (no CI credentials)"]
+    V[scripts/promote.sh\nverify, then edit digest] --> PR2[PR to deploy/manifests] --> AR[Argo CD pulls] --> K{Kyverno:\nsigned by release.yml?}
+    K -- yes --> RUN[Pod runs]
+    K -- no --> DENY[Denied]
+  end
+  C1 & C2 & C3 & C4 & C5 & C6 --> M
+  P --> V
+```
+
+## Repository layout
+
+```
+.github/
+  workflows/pr-checks.yml     Zone 1: six gates, read-only, no secrets
+  workflows/release.yml       Zone 2: build → SBOM → scan → sign → attest
+  dependabot.yml              pin maintenance with cooldown
+  CODEOWNERS                  review required for security-sensitive paths
+deploy/
+  manifests/                  what Argo CD syncs (Deployment pinned by digest)
+  argocd/                     AppProject fence + Application (admin-applied once)
+  cluster/                    namespace (Pod Security "restricted") + Kyverno policy
+scripts/
+  verify-release.sh           cosign + gh attestation checks for a digest
+  promote.sh                  verify, then write the digest into the manifests
+Dockerfile                    digest-pinned base, hash-locked deps, non-root
+requirements*.in / *.txt      dependency intent / hash-locked lockfiles
+```
+
+## One-time GitHub setup
+
+Create the repository **public** at `github.com/ethbhuvesh/secure-pipeline-ref`. Public is required for Harden-Runner's free tier and lets the cluster pull the image without credentials. Nothing secret lives in this repo.
+
+Then push (from WSL, in this folder):
+
+```bash
+git remote add origin git@github.com:ethbhuvesh/secure-pipeline-ref.git
+git push -u origin main
+```
+
+Then, in the repository settings:
+
+1. **Actions → General**
+   - Workflow permissions: **Read repository contents** (read-only default token).
+   - Leave **"Allow GitHub Actions to create and approve pull requests"** unchecked.
+   - Fork pull request workflows: **Require approval for all outside collaborators**.
+2. **Environments → New environment `production`**
+   - Add yourself as a **required reviewer**.
+   - Deployment branches: **Selected branches → `main`**.
+3. **Rules → Rulesets → New branch ruleset** (target: default branch)
+   - Require a pull request before merging. Solo maintainer: set required approvals to 0, because you can't approve your own PR. With collaborators: 1+ and "Require review from Code Owners".
+   - Require status checks to pass: add all six **PR checks** jobs once they've run once.
+   - Block force pushes. Restrict deletions.
+4. **Security → Code security**: enable **Secret scanning** and **Push protection**, and Dependabot alerts.
+5. **Packages**: after the first release, open the `secure-pipeline-ref` package → Package settings → visibility **Public**.
+
+## Releasing and deploying
+
+1. Merge a PR to `main`. `release.yml` waits for your approval on the `production` environment, then builds, scans, signs and attests. The run summary prints the digest.
+2. Promote it (needs `cosign` and `gh auth login`):
+   ```bash
+   scripts/promote.sh sha256:<digest-from-run-summary>
+   ```
+   This refuses to continue unless the signature, provenance and SBOM all verify. Then open the PR it suggests and merge it.
+3. Argo CD syncs `deploy/manifests` and Kyverno admits the pod only if it's signed by `release.yml` on `main`.
+
+### Local cluster (kind + Argo CD + Kyverno)
+
+```bash
+kind create cluster --name secure-ref
+kubectl create namespace argocd
+kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+helm repo add kyverno https://kyverno.github.io/kyverno/ && helm repo update
+helm install kyverno kyverno/kyverno -n kyverno --create-namespace
+kubectl apply -f deploy/cluster/            # namespace + Kyverno policy (admin)
+kubectl apply -f deploy/argocd/             # AppProject + Application (admin)
+```
+
+Prove the gate: `kubectl run test -n secure-app --image=nginx` is denied, and so is an unsigned image from your own registry.
+
+## Harden-Runner: audit first, then block
+
+All jobs start in `egress-policy: audit`. After the first green run, open the Harden-Runner insights link in each job's log, review the endpoints it contacted, and switch that job to:
+
+```yaml
+with:
+  egress-policy: block
+  allowed-endpoints: >
+    <the endpoints from the insights page>
+```
+
+Starting with block on an untuned allowlist just breaks the build. This is the same audit → tune → enforce lifecycle used for every gate here.
+
+## Maintenance
+
+- Dependabot opens grouped PRs for actions, pip and the base image digest, with a 7-day cooldown. Review them like code.
+- The scanner images in `pr-checks.yml` (`*_IMAGE`) are pinned by digest inside `run:` steps, which Dependabot doesn't track. Bump them deliberately: pull the new tag, take its digest, and update the comment.
+- Regenerate lockfiles after editing `requirements*.in`:
+  `pip-compile --generate-hashes --allow-unsafe requirements.in` (and the same for `requirements-dev.in`).

@@ -1,0 +1,5 @@
+# Allowlist build context: ignore everything, then re-include only what the image needs.
+# This prevents secrets, .git history, or local files from ever reaching an image layer.
+*
+!app.py
+!requirements.txt

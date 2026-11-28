@@ -1,0 +1,20 @@
+# Applied ONCE by an Argo CD admin. From then on, deploying = merging a change to
+# deploy/manifests/ on main. CI never holds cluster credentials (pull model).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: secure-app
+  namespace: argocd
+spec:
+  project: secure-app # NOT `default` (the allow-everything project)
+  source:
+    repoURL: https://github.com/ethbhuvesh/secure-pipeline-ref.git
+    targetRevision: main
+    path: deploy/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: secure-app
+  syncPolicy:
+    automated:
+      prune: true # resources removed from Git are removed from the cluster
+      selfHeal: true # manual changes in the cluster are reverted to Git

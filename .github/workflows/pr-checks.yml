@@ -1,0 +1,178 @@
+# ZONE 1 — UNTRUSTED. Runs on every pull request (including forks) and on main.
+#
+# Design rules for this file:
+#   * Trigger is `pull_request`, never `pull_request_target`: PR code runs with a
+#     read-only token and no access to repository secrets.
+#   * No `secrets.*` are referenced anywhere. There is nothing here to steal.
+#   * Every action is pinned to a full commit SHA; every scanner container is
+#     pinned to an image digest.
+#   * No `${{ }}` expressions inside `run:` blocks (no template injection sinks).
+#   * Each job is a separate required status check in branch protection.
+
+name: PR checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Default for every job: no permissions at all. Jobs opt in to the minimum.
+permissions: {}
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Scanner images pinned by digest (bump deliberately; see SECURITY-CONTROLS.md).
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # v8.30.1
+  SEMGREP_IMAGE: semgrep/semgrep@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062 # 1.187.0
+  CHECKOV_IMAGE: ghcr.io/bridgecrewio/checkov@sha256:68da9ede242807850ab346b533dc1e4d2b00e15a9e6b4b595654d39c7f2e2566 # 3.4.11
+  ZIZMOR_IMAGE: ghcr.io/zizmorcore/zizmor@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 # 1.33.1
+
+jobs:
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (egress monitoring)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit # switch to `block` after reviewing a green run (see README)
+
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install hash-locked dependencies
+        run: python -m pip install --require-hashes --no-deps -r requirements-dev.txt
+
+      - name: Run tests
+        run: python -m pytest -v
+
+  secrets:
+    name: Secret scan (gitleaks, full history)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (egress monitoring)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out code (full history)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Scan every commit for secrets
+        run: |
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/repo" "$GITLEAKS_IMAGE" \
+            git /repo --redact --verbose --exit-code 1
+
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (egress monitoring)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan source, Dockerfile and workflows
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --config p/python --config p/dockerfile --config p/github-actions \
+            --error --metrics=off --disable-version-check
+
+  iac:
+    name: IaC & config (Checkov)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (egress monitoring)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan Dockerfile, Kubernetes manifests and workflows
+        run: |
+          docker run --rm -v "$PWD:/src" "$CHECKOV_IMAGE" \
+            --directory /src --framework dockerfile kubernetes github_actions \
+            --quiet --compact
+
+  workflow-audit:
+    name: Workflow audit (zizmor)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (egress monitoring)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Audit this repository's own workflows
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$ZIZMOR_IMAGE" --offline .github/workflows
+
+  image-scan:
+    name: Image vulnerability scan (Trivy)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner (egress monitoring)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image locally (never pushed from a PR)
+        run: docker build -t secure-pipeline-ref:pr .
+
+      # trivy-action tags were repointed to malicious commits in March 2026
+      # (GHSA-69fq-xp46-6x23). This SHA is v0.35.0, the release the advisory lists as
+      # safe; the Trivy binary is pinned to v0.69.3 (v0.69.4 was the malicious build).
+      - name: Fail on fixable critical/high CVEs
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          version: v0.69.3
+          scan-type: image
+          image-ref: secure-pipeline-ref:pr
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore

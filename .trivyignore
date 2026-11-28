@@ -1,0 +1,7 @@
+# Accepted vulnerabilities (Trivy). Currently none.
+#
+# Format: one CVE ID per line, each preceded by a comment giving the reason and a
+# review date. Every change to this file needs CODEOWNERS review. Example:
+#
+#   # Not reachable: we never call the affected function. Review again 2027-01-31.
+#   CVE-2099-00000
