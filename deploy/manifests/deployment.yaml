@@ -28,7 +28,7 @@ spec:
           # Pinned by DIGEST. Updated only via scripts/promote.sh, which first verifies
           # the signature and attestations. The zero digest is a placeholder until the
           # first release is promoted.
-          image: ghcr.io/ethbhuvesh/secure-pipeline-ref@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: ghcr.io/ethbhuvesh/secure-pipeline-ref@sha256:5767eff6d709acacdce789f6c917dd3460a4a55711ec248f79be1181bfd5dcbf
           imagePullPolicy: Always
           ports:
             - name: http
