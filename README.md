@@ -40,9 +40,28 @@ The **concepts behind it were not learned through this repo**. I covered them in
 | Detection and response | Tracing pipeline activity in GitHub audit logs, writing detection rules, and incident-response steps for a CI compromise |
 | AI/ML pipeline security | Model-file risks (pickle vs safetensors, model scanning), prompt injection against CI agents, model signing and provenance |
 
-Alongside the labs I studied real incidents and mapped each to the control that would have stopped it, including SolarWinds, Codecov, CircleCI, xz-utils, Ultralytics, tj-actions/changed-files, Shai-Hulud and the 2026 trivy-action compromise.
+**Theory**
 
-This repository brings those separately practised pieces together into one pipeline.
+Alongside the labs, I studied the frameworks, platform internals and design trade-offs behind each control:
+
+| Area | Concepts |
+|---|---|
+| Frameworks and standards | OWASP Top 10 CI/CD Security Risks, the CI/CD Threat Matrix, CISA/NSA *Defending CI/CD Environments*, NIST SSDF (SP 800-218), US Executive Order 14028, SLSA build levels L0–L3 |
+| Source-control governance | Branch protection vs rulesets, CODEOWNERS for pipeline files, signed commits and tags (GPG, SSH, gitsign) and what "Verified" does and doesn't prove, tag protection, token types (classic vs fine-grained PATs, GitHub App tokens, deploy keys, `GITHUB_TOKEN`), bot self-approval |
+| CI platform security models | Jenkins (controller vs agents, script console, Groovy sandbox, credentials store, plugin risk), GitLab (protected branches and variables, `CI_JOB_TOKEN` scope, runner registration, Docker-in-Docker privilege), Azure DevOps service connections, CircleCI/Travis/Bitbucket secret models |
+| GitHub Actions internals | Trust level of each trigger, the two-pass template engine behind expression injection, `GITHUB_ENV`/`GITHUB_OUTPUT` injection, reusable workflows and `secrets: inherit`, environments and deployment protection, fork-PR approval settings, label-gating TOCTOU, cache scoping and poisoning |
+| Runner infrastructure | Runner identity and credential files, runner hijacking, Actions Runner Controller and runner groups, network segmentation, IMDSv1 vs IMDSv2 and hop limits, multi-tenant runners, CI resource abuse |
+| Secrets management | How log masking works and why it isn't access control, why history rewriting isn't remediation, dynamic and short-lived secrets (Vault, cloud secret managers), push protection, registry tokens in `.npmrc`/`.pypirc` |
+| Dependency supply chain | Dependency confusion, typosquatting and starjacking, lockfiles and hash pinning, install-time scripts, repojacking, trusted publishing (PyPI, npm provenance), base-image trust, release cooldowns |
+| OIDC and workload identity | The token exchange flow, `iss`/`aud`/`sub` claims and how `sub` changes per trigger, `StringEquals` vs `StringLike`, the `aud`-only misconfiguration, immutable subject claims, GCP and Azure workload identity federation |
+| Artifact integrity | SBOM formats (SPDX, CycloneDX) and generate-vs-scan, Sigstore's trust model (Fulcio short-lived certificates, Rekor transparency log, why a discarded key still verifies), in-toto attestations, what SBOM, signature and provenance each prove, and what none of them prove |
+| Runtime defence and detection | Static analysis vs runtime monitoring and where each stops, eBPF-based enforcement, control-plane vs runtime logs, audit-log retention and SIEM streaming, detection-rule design, incident response for a CI compromise |
+| GitOps and admission control | Push vs pull CD, Argo CD's architecture and attack surface, AppProject and RBAC multi-tenancy, Kyverno vs OPA Gatekeeper vs Sigstore policy-controller, fail-open vs fail-closed webhooks |
+| AI/ML pipelines | Why pickle deserialisation executes code and how safetensors avoids it, model-scanner limits, prompt injection as untrusted input to CI agents (the "lethal trifecta"), ML-BOM/AI-BOM, OpenSSF model signing, dataset provenance and data poisoning |
+
+I also studied real incidents and mapped each to the control that would have stopped it: SolarWinds, Codecov, CircleCI, 3CX, PyTorch/torchtriton, xz-utils, Ultralytics, tj-actions/changed-files, Shai-Hulud, the Argo CD path-traversal CVE and the 2026 trivy-action compromise.
+
+This repository brings those separately studied and practised pieces together into one pipeline.
 
 ## Architecture
 
