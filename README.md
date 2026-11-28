@@ -96,7 +96,7 @@ deploy/
   argocd/                     AppProject fence + Application (admin-applied once)
   cluster/                    namespace (Pod Security "restricted") + Kyverno policy
 scripts/
-  verify-release.sh           cosign + gh attestation checks for a digest
+  verify-release.sh           cosign checks (signature, provenance, SBOM) for a digest
   promote.sh                  verify, then write the digest into the manifests
 Dockerfile                    digest-pinned base, hash-locked deps, non-root
 requirements*.in / *.txt      dependency intent / hash-locked lockfiles
@@ -132,7 +132,7 @@ Then, in the repository settings:
 ## Releasing and deploying
 
 1. Merge a PR to `main`. `release.yml` waits for your approval on the `production` environment, then builds, scans, signs and attests. The run summary prints the digest.
-2. Promote it (needs `cosign` and `gh auth login`):
+2. Promote it, using the digest on the **`Image:`** line of the run summary (needs `cosign`, or just Docker; no GitHub login):
    ```bash
    scripts/promote.sh sha256:<digest-from-run-summary>
    ```

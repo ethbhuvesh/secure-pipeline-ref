@@ -40,7 +40,7 @@ Assume an attacker can open pull requests (including from forks), can publish or
 | 20 | Keyless signing by digest (cosign → Fulcio → Rekor) | `release.yml` | SEC-9 Artifact Integrity | SolarWinds/3CX: unsigned or unverifiable artifacts |
 | 21 | Scan **before** sign: signature = "passed every gate" seal | `release.yml` | SEC-9, SEC-1 | A vulnerable image can exist in the registry but can never deploy |
 | 22 | SLSA build provenance + SBOM attestations (Sigstore, stored in registry) | `release.yml` | SEC-9, SEC-3 | "Which builds contain X?" (Log4Shell, xz-utils response) |
-| 23 | Promotion only after `cosign verify` + `gh attestation verify` pinned to the exact workflow identity | `scripts/` | SEC-9, SEC-1 | "Signed by anyone" is worthless; identity pinning is the control |
+| 23 | Promotion only after `cosign verify` (signature) + `cosign verify-attestation` (SLSA provenance, SBOM), each pinned to the exact workflow identity and issuer | `scripts/` | SEC-9, SEC-1 | "Signed by anyone" is worthless; identity pinning is the control |
 | 24 | Pull-based GitOps (Argo CD); CI holds no cluster credentials | `deploy/argocd/` | SEC-2, SEC-6 | Pipeline-to-cluster pivots (CI/CDon't) |
 | 25 | AppProject fence: one repo, one namespace, no cluster-scoped kinds, kind allowlist | `deploy/argocd/appproject.yaml` | SEC-5, SEC-7 | App repo granting itself cluster-admin; Argo CD tenant escapes |
 | 26 | Kyverno: signature from `release.yml@refs/heads/main` **and** registry/digest allowlist | `deploy/cluster/` | SEC-9, SEC-1 | Even a malicious commit that passes Git cannot run an unsigned image |
