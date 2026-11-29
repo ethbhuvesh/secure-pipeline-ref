@@ -13,6 +13,8 @@ What it demonstrates:
 
 See [SECURITY-CONTROLS.md](SECURITY-CONTROLS.md) for the control-by-control mapping to OWASP CI/CD risks, the real incidents each control answers, and the residual risks.
 
+**Study guide:** the [secure-pipeline-ref Field Guide](https://ethbhuvesh.github.io/secure-pipeline-ref/) ([`docs/index.html`](docs/index.html)) walks through the whole pipeline visually: the three trust zones, the 18-step life of one change, how keyless signing and the Kyverno gate work, and what happened during the first real release.
+
 ## How this project was made
 
 This repository was **generated with the help of AI** (Claude) as the capstone of a self-directed, 45-day CI/CD security study plan. The files were written with AI assistance and validated locally before publishing; the design decisions and their rationale are documented in [SECURITY-CONTROLS.md](SECURITY-CONTROLS.md).
@@ -98,6 +100,7 @@ deploy/
 scripts/
   verify-release.sh           cosign checks (signature, provenance, SBOM) for a digest
   promote.sh                  verify, then write the digest into the manifests
+docs/index.html               visual study guide, served with GitHub Pages
 Dockerfile                    digest-pinned base, hash-locked deps, non-root
 requirements*.in / *.txt      dependency intent / hash-locked lockfiles
 ```

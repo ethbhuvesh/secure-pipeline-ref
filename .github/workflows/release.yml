@@ -18,6 +18,7 @@ on:
     paths-ignore:
       - "deploy/**" # promoting a digest must not trigger a new build
       - "scripts/**" # helper scripts are not part of the image
+      - "docs/**" # the study guide (GitHub Pages) is not part of the image
       - "**.md"
   workflow_dispatch:
 
