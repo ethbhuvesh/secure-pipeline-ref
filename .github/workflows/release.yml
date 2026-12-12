@@ -42,7 +42,7 @@ jobs:
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
       - name: Harden runner (egress monitoring)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit # switch to `block` after reviewing a green run (see README)
 
@@ -85,7 +85,7 @@ jobs:
       # Same verified-safe trivy-action commit and binary as Zone 1 (see pr-checks.yml).
       # cache: false — the privileged job never restores a cache a PR could have written.
       - name: Gate - fail on fixable critical/high CVEs in the pushed image
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
